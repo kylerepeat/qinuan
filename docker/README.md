@@ -7,7 +7,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `docker-compose.base.yml` | 基础组件：Consul、MySQL 8.0、Redis 7（含健康检查与持久卷） |
-| `docker-compose.dev.yml` | 应用：config-server、demo-sample-service，以及可选 Prometheus/Grafana |
+| `docker-compose.dev.yml` | 应用：config-server、gateway-service、demo-sample-service，以及可选 Prometheus/Grafana |
 | `mysql/init/01_init_databases.sql` | MySQL 首次初始化，创建示例逻辑库（一服务一库，技术方案 7.3.2） |
 | `prometheus/prometheus.yml` | 指标抓取配置 |
 
@@ -35,7 +35,8 @@ docker compose -f docker-compose.base.yml -f docker-compose.dev.yml --profile mo
 
 - Consul：http://localhost:8500 （服务注册与健康检查可视化）
 - Config Server：http://localhost:8888
-- demo-sample-service：http://localhost:8081
+- gateway-service（统一入口）：http://localhost:9000
+- demo-sample-service：http://localhost:8081（联调时经网关访问，见根 README 第 4 节）
 - Grafana：http://localhost:3000（admin / qinuan_grafana）
 
 ## 停止与清理

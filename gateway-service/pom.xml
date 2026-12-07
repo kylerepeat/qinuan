@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.qinuan</groupId>
+        <artifactId>qinuan-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>gateway-service</artifactId>
+    <name>gateway-service</name>
+    <description>统一接入网关（技术方案 6.2.1/6.5）：Spring Cloud Gateway 响应式接入治理，只做路由/鉴权/限流/风控，不写业务不连 MySQL</description>
+
+    <dependencies>
+        <!--
+            核心公共包：复用 R 统一响应、ErrorCode/CommonErrorCode、BizException 等与 Web 容器无关的纯 POJO。
+            WebFlux 隔离（技术方案 4.8 / 6.2.1）：qinuan-common 默认传递 spring-boot-starter-web（Servlet/Tomcat/MVC），
+            与 Spring Cloud Gateway 的 Netty + WebFlux 响应式栈冲突，这里必须排除。
+            排除后 common 中的 QinuanWebAutoConfiguration 因 @ConditionalOnWebApplication(SERVLET) 守卫自动休眠，
+            不会注册任何 Servlet Filter / @RestControllerAdvice，网关侧另写响应式等价组件。
+        -->
+        <dependency>
+            <groupId>com.qinuan</groupId>
+            <artifactId>qinuan-common</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-web</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- Spring Cloud Gateway：基于 WebFlux + Netty 的响应式网关（技术方案 4.2，禁用 MVC 模式） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-gateway</artifactId>
+        </dependency>
+
+        <!-- Consul 服务注册发现：网关通过 lb:// 服务名解析下游实例（技术方案 4.4.1，唯一注册中心） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-consul-discovery</artifactId>
+        </dependency>
+
+        <!-- 从 Config Server 拉取路由与治理配置（技术方案 4.4.2，Consul 不承担配置中心） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-config</artifactId>
+        </dependency>
+
+        <!-- 响应式 Redis：会话/黑名单/防重放/IP 名单 + Gateway 内置 RedisRateLimiter 令牌桶限流（技术方案 4.5.2/11.3.2） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+        </dependency>
+
+        <!-- JWT 解码：仅引入 nimbus-jose-jwt，不启用 spring-security 自动装配，网关自行做响应式令牌校验（技术方案 6.5.3） -->
+        <dependency>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
+        </dependency>
+
+        <!-- 健康检查与指标 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
+        <!-- 测试：WebTestClient 由 spring-webflux 测试能力提供，离线切片测试不连 Redis/Consul -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.projectreactor</groupId>
+            <artifactId>reactor-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

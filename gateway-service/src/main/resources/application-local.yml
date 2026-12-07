@@ -1,0 +1,59 @@
+# =============================================================================
+# 本地离线 profile：无 Docker/Consul/Config Server/Redis 的机器上直接启动联调。
+# 启用：--spring.profiles.active=local
+# 说明：关闭服务发现、配置中心与 Redis 会话校验，路由使用本文件内的静态兜底配置，
+#       仅用于本机调试；生产/测试禁止使用（技术方案 6.4.3 环境模型一致性）。
+# =============================================================================
+spring:
+  cloud:
+    consul:
+      enabled: false
+      discovery:
+        enabled: false
+        register: false
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+    gateway:
+      # 离线兜底路由：直连本机 demo 服务（8081），不经过 Consul 负载均衡。
+      # dev/prod 的完整四类入口路由由 Config Server 下发并覆盖本配置。
+      routes:
+        - id: block-internal
+          uri: no://op
+          predicates:
+            - Path=/internal/**
+          filters:
+            - BlockInternal
+        - id: local-app-demo
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/app/v1/demo/**
+          metadata:
+            identity-domain: APP
+
+# 离线模式无 Redis：关闭健康指示器与全部 Redis 强依赖，避免 health 误报 DOWN
+management:
+  health:
+    redis:
+      enabled: false
+    config:
+      enabled: false
+
+qinuan:
+  gateway:
+    security:
+      whitelist:
+        - /api/app/v1/auth/login
+        - /api/app/v1/auth/captcha
+        - /actuator/health
+        - /actuator/health/**
+      session:
+        enabled: false
+        blacklist-enabled: false
+      rate-limit:
+        enabled: false
+      redis-ip-list-enabled: false
+      replay:
+        enabled: false
+      # 无 Redis 场景不存在依赖故障，容错开关保持默认即可

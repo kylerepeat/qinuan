@@ -1,0 +1,23 @@
+# =============================================================================
+# gateway-service 在 dev 环境的私有配置。
+# Redis/Consul 连接信息复用公共 application-dev.yml；网关不连 MySQL、不引数据源（技术方案 6.2.1）。
+# 本文件只放 dev 环境差异化的治理参数与联调提示。
+# =============================================================================
+
+qinuan:
+  gateway:
+    jwt:
+      # dev 环境允许通过环境变量注入；未注入时回落服务级默认开发密钥
+      secret: ${JWT_SECRET:qinuan-dev-jwt-secret-please-change-in-prod-0123456789}
+    security:
+      # 开发环境 fail-open，便于 Redis 未启动时先打通路由联调
+      fail-open-on-redis-error: true
+      rate-limit:
+        enabled: true
+        # 联调阶段放宽默认阈值，避免压测前误触发
+        default-replenish-rate: 200
+        default-burst-capacity: 400
+
+logging:
+  level:
+    com.qinuan.gateway: ${QINUAN_LOG_LEVEL:DEBUG}

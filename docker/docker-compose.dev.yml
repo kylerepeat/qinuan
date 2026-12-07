@@ -40,6 +40,40 @@ services:
       timeout: 5s
       retries: 12
 
+  # 统一接入网关（技术方案 6.5）：四类入口路由 + JWT/Redis 会话鉴权 + 限流/风控，不连 MySQL
+  gateway-service:
+    build:
+      context: ..
+      dockerfile: gateway-service/Dockerfile
+    image: qinuan/gateway-service:dev
+    container_name: qinuan-gateway-service
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      CONSUL_HOST: consul
+      CONSUL_PORT: "8500"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-qinuan_redis_dev}
+      # 本地开发密钥；生产通过安全渠道注入，禁止沿用该默认值
+      JWT_SECRET: ${JWT_SECRET:-qinuan-dev-jwt-secret-please-change-in-prod-0123456789}
+      TZ: Asia/Shanghai
+    ports:
+      - "9000:9000"
+    depends_on:
+      consul:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qinuan-config-server:
+        condition: service_healthy
+    networks:
+      - qinuan-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9000/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
   # 脚手架示例服务（后续业务服务照此增加一个 service 即可）
   demo-sample-service:
     build:

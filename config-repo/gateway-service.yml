@@ -1,0 +1,133 @@
+# =============================================================================
+# gateway-service 服务级默认配置（所有环境共享）
+# 路由规则由 Config Server 下发，配合 /actuator/refresh 与 RefreshRoutesEvent 热更新；
+# 下游地址全部使用 lb:// 服务名经 Consul 发现，禁止硬编码 IP/端口（技术方案 6.4.3）。
+#
+# 四类入口按 URI 前缀隔离（技术方案 8.1.3）：
+#   /api/app/v1    App 用户端       身份域 APP
+#   /api/admin/v1  运营后台         身份域 ADMIN
+#   /api/dealer/v1 分销商后台       身份域 DEALER
+#   /api/open/v1   公开接口/三方回调 白名单放行 + 签名/防重放
+# =============================================================================
+spring:
+  cloud:
+    gateway:
+      # 不启用 discovery.locator：路由必须显式声明，避免服务名被意外暴露为外部入口
+      discovery:
+        locator:
+          enabled: false
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 10s
+      routes:
+        # ---- 内部接口封锁（技术方案 8.1.3：/internal/** 不对外开放）----
+        # 专用路由 + BlockInternal 过滤器，保证任何外部访问稳定返回 403，优先级最高
+        - id: block-internal
+          uri: no://op
+          predicates:
+            - Path=/internal/**
+          filters:
+            - BlockInternal
+          metadata:
+            # 不归属任何外部身份域，且不参与限流维度统计
+            rate-limit-key: GLOBAL
+
+        # ---- App 用户端入口（身份域 APP）----
+        - id: app-demo-sample
+          uri: lb://demo-sample-service
+          predicates:
+            - Path=/api/app/v1/demo/**
+          metadata:
+            identity-domain: APP
+            rate-limit-key: USER
+            rate-limit-replenish-rate: 50
+            rate-limit-burst-capacity: 100
+            response-timeout: 5s
+
+        # ---- 运营后台入口（身份域 ADMIN），联调阶段同样指向 demo 服务验证跨域隔离 ----
+        - id: admin-demo-sample
+          uri: lb://demo-sample-service
+          predicates:
+            - Path=/api/admin/v1/demo/**
+          metadata:
+            identity-domain: ADMIN
+            rate-limit-key: USER
+            rate-limit-replenish-rate: 100
+            rate-limit-burst-capacity: 200
+
+        # ---- 分销商后台入口（身份域 DEALER）----
+        - id: dealer-demo-sample
+          uri: lb://demo-sample-service
+          predicates:
+            - Path=/api/dealer/v1/demo/**
+          metadata:
+            identity-domain: DEALER
+            rate-limit-key: USER
+            rate-limit-replenish-rate: 100
+            rate-limit-burst-capacity: 200
+
+        # ---- 公开/第三方回调入口（无身份域，走白名单 + 防重放）----
+        - id: open-demo-sample
+          uri: lb://demo-sample-service
+          predicates:
+            - Path=/api/open/v1/demo/**
+          metadata:
+            replay-protected: true
+            rate-limit-key: IP
+            rate-limit-replenish-rate: 20
+            rate-limit-burst-capacity: 40
+
+# 网关治理参数（技术方案 6.5 / 8.5 / 11.3）
+qinuan:
+  gateway:
+    jwt:
+      algorithm: HS256
+      # 本地开发默认密钥；生产必须由 JWT_SECRET 环境变量覆盖（13.4.3 密钥红线）
+      secret: ${JWT_SECRET:qinuan-dev-jwt-secret-please-change-in-prod-0123456789}
+      clock-skew-seconds: 60
+      domain-claim: dom
+      subject-id-claim: uid
+      username-claim: username
+      token-version-claim: ver
+    cors:
+      # 本地开发允许源；生产由 gateway-service-prod.yml 收敛为明确域名
+      allowed-origins:
+        - "http://localhost:*"
+        - "http://127.0.0.1:*"
+      max-age-seconds: 1800
+    security:
+      # 鉴权白名单（技术方案 6.5.1）：登录、验证码、健康检查、开放回调
+      whitelist:
+        # App 登录/验证码/令牌刷新
+        - /api/app/v1/auth/login
+        - /api/app/v1/auth/captcha
+        - /api/app/v1/auth/refresh
+        # 运营后台登录/验证码
+        - /api/admin/v1/auth/login
+        - /api/admin/v1/auth/captcha
+        # 分销商后台登录/验证码
+        - /api/dealer/v1/auth/login
+        - /api/dealer/v1/auth/captcha
+        # 第三方开放接口与回调（签名校验在下游适配层完成，网关只做防重放/限流）
+        - /api/open/v1/**
+        # 健康检查（容器编排与 Consul 探测）
+        - /actuator/health
+        - /actuator/health/**
+      # 静态 IP 名单：默认空，运维可在配置中心或 Redis 动态名单中维护
+      ip-blacklist: []
+      ip-whitelist: []
+      redis-ip-list-enabled: true
+      # 本地开发 fail-open：Redis 抖动不阻断联调；生产建议 false（fail-closed）
+      fail-open-on-redis-error: true
+      replay:
+        # 默认不全局强制；开放回调路由通过 metadata.replay-protected=true 单独开启
+        enabled: false
+        timestamp-window-millis: 300000
+        nonce-ttl-seconds: 300
+      rate-limit:
+        enabled: true
+        default-replenish-rate: 100
+        default-burst-capacity: 200
+      session:
+        enabled: true
+        blacklist-enabled: true

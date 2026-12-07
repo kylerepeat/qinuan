@@ -21,6 +21,7 @@
     <modules>
         <module>qinuan-common</module>
         <module>qinuan-config-server</module>
+        <module>gateway-service</module>
         <module>demo-sample-service</module>
     </modules>
 
@@ -37,6 +38,9 @@
         <!-- ========== 基础设施与持久化组件版本 ========== -->
         <mybatis-spring-boot.version>3.0.4</mybatis-spring-boot.version>
         <mysql-connector.version>8.4.0</mysql-connector.version>
+
+        <!-- JWT 编解码：网关 HS256/RS256 令牌校验（技术方案 6.5.3） -->
+        <nimbus-jose-jwt.version>9.37.3</nimbus-jose-jwt.version>
 
         <!-- ========== 工具库版本 ========== -->
         <lombok.version>1.18.34</lombok.version>
@@ -87,6 +91,13 @@
                 <groupId>com.mysql</groupId>
                 <artifactId>mysql-connector-j</artifactId>
                 <version>${mysql-connector.version}</version>
+            </dependency>
+
+            <!-- JWT：网关令牌本地校验，不启用 Spring Security 自动装配 -->
+            <dependency>
+                <groupId>com.nimbusds</groupId>
+                <artifactId>nimbus-jose-jwt</artifactId>
+                <version>${nimbus-jose-jwt.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

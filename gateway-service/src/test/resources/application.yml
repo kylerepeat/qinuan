@@ -1,0 +1,33 @@
+# =============================================================================
+# 测试环境配置：禁用服务发现、配置中心与全部 Redis 强依赖，保证离线、无外部中间件可跑。
+# =============================================================================
+spring:
+  cloud:
+    consul:
+      enabled: false
+      discovery:
+        enabled: false
+        register: false
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+
+qinuan:
+  gateway:
+    jwt:
+      algorithm: HS256
+      secret: test-secret-key-for-unit-tests-must-be-at-least-32-bytes-001
+      clock-skew-seconds: 5
+    security:
+      session:
+        enabled: false
+        blacklist-enabled: false
+      rate-limit:
+        enabled: false
+      redis-ip-list-enabled: false
+      replay:
+        enabled: false
+      whitelist:
+        - /api/app/v1/auth/login
+        - /actuator/health

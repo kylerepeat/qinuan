@@ -1,0 +1,31 @@
+# =============================================================================
+# gateway-service 生产环境私有配置样例。
+# 全部敏感值只保留环境变量占位，禁止明文入库（技术方案 13.4.3）。
+# 路由规则与服务级默认配置保持一致，这里只做生产差异化收敛。
+# =============================================================================
+
+qinuan:
+  gateway:
+    jwt:
+      # 生产推荐 RS256：公钥挂载到容器，私钥仅认证服务持有
+      algorithm: ${JWT_ALGORITHM:RS256}
+      public-key-location: ${JWT_PUBLIC_KEY_LOCATION:file:/qinuan/secrets/jwt-public.pem}
+      clock-skew-seconds: 30
+    cors:
+      # 生产必须收敛为明确域名，禁止通配
+      allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:https://admin.qinuan.example.com}
+    security:
+      # 生产 fail-closed：Redis 故障时安全校验不得被绕过
+      fail-open-on-redis-error: false
+      replay:
+        # 生产全局开启时间戳 + nonce 校验
+        enabled: true
+        timestamp-window-millis: 120000
+        nonce-ttl-seconds: 120
+      rate-limit:
+        enabled: true
+        default-replenish-rate: 100
+        default-burst-capacity: 200
+      session:
+        enabled: true
+        blacklist-enabled: true

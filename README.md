@@ -1,8 +1,8 @@
 # 七暖 APP 后端工程（qinuan）
 
-七暖会员健康管理平台后端。本仓库当前交付**工程底座与核心公共包**：统一父 POM、本地基础设施
-Docker Compose、配置中心样例、`qinuan-common` 公共包，以及一个可直接照抄的脚手架服务
-`demo-sample-service`。网关与具体业务服务在后续迭代按本模板开发。
+七暖会员健康管理平台后端。本仓库当前交付**工程底座、核心公共包与统一接入网关**：统一父 POM、
+本地基础设施 Docker Compose、配置中心样例、`qinuan-common` 公共包、`gateway-service` 接入网关，
+以及一个可直接照抄的脚手架服务 `demo-sample-service`。后续业务服务基于本模板开发。
 
 技术基线来自《[七暖 APP 技术方案文档](docs/七暖APP技术方案文档.pdf)》，本工程严格对齐其第 4 章技术栈与第 8 章接口规范。
 
@@ -35,14 +35,30 @@ qinuan
 ├── .mvn/settings.xml             # 项目级 Maven 镜像配置（阿里云，不污染全局 settings）
 ├── qinuan-common/                # 核心公共包（统一响应/异常/分页/requestId/Web 基线）
 ├── qinuan-config-server/         # Spring Cloud Config 配置中心（注册到 Consul）
+├── gateway-service/              # 统一接入网关（Spring Cloud Gateway，WebFlux 响应式）
 ├── demo-sample-service/          # 脚手架模板服务，后续业务服务照此创建
 ├── config-repo/                  # 配置仓库样例（公共配置 + 服务私有 + 环境隔离）
 └── docker/                       # 本地基础设施与应用编排
     ├── docker-compose.base.yml   # Consul / MySQL / Redis
-    ├── docker-compose.dev.yml    # config-server / demo-service / 可选监控栈
+    ├── docker-compose.dev.yml    # config-server / gateway / demo-service / 可选监控栈
     ├── mysql/init/               # 数据库初始化（一服务一库）
     └── prometheus/               # 指标采集配置
 ```
+
+### gateway-service 网关能力（技术方案 6.2.1 / 6.5 / 8.5 / 11.3）
+
+- **只做接入治理**：路由转发、鉴权、限流、风控、CORS、链路透传；不写业务、不连 MySQL、不做资源权限判断。
+- **WebFlux 隔离**：引入 `qinuan-common` 时排除 `spring-boot-starter-web`，全栈为 Netty + WebFlux；
+  common 的 Servlet 自动装配因条件守卫自动休眠，仅复用 `R`/`ErrorCode`/`BizException` 等纯 POJO。
+- **四类入口**（URI 前缀隔离，路由从 Config Server 下发支持热更新）：
+  `/api/app/v1`（App/APP 域）、`/api/admin/v1`（运营后台/ADMIN 域）、
+  `/api/dealer/v1`（分销商/DEALER 域）、`/api/open/v1`（公开与三方回调，白名单 + 防重放）。
+- **鉴权**：JWT（HS256/RS256，nimbus 本地验签）+ Redis 会话存在性 + jti 黑名单 + 令牌版本；
+  三套身份域跨域访问直接 403（GW-405）；白名单放行登录/验证码/健康检查/开放回调。
+- **治理**：Redis Lua 令牌桶限流（IP/USER/GLOBAL 三维度，路由级参数覆盖）、
+  静态 + Redis 动态 IP 黑白名单、`X-Timestamp`/`X-Nonce` 时间戳窗口与防重放、
+  `/internal/**` 外部访问统一 403。
+- Redis 故障支持 fail-open（dev 默认）/ fail-closed（prod 建议）策略，安全决策点集中可配。
 
 ### qinuan-common 提供的能力（业务服务引入即自动生效）
 
@@ -94,7 +110,8 @@ docker compose -f docker-compose.base.yml -f docker-compose.dev.yml --profile mo
 | --- | --- |
 | Consul UI | http://localhost:8500 |
 | Config Server | http://localhost:8888 |
-| 示例服务 | http://localhost:8081 |
+| **gateway-service（统一入口）** | **http://localhost:9000** |
+| 示例服务（联调下游） | http://localhost:8081 |
 | Prometheus | http://localhost:9090 |
 | Grafana | http://localhost:3000 （admin / qinuan_grafana） |
 
@@ -146,6 +163,36 @@ curl -X POST http://localhost:8081/api/app/v1/demo/items \
 
 ---
 
+## 4.5 网关联调（gateway-service，端口 9000）
+
+完整环境（Consul + Config Server + Redis + demo）启动后，所有外部请求经网关进入：
+
+| 场景 | 请求 | 期望结果 |
+| --- | --- | --- |
+| 健康检查（白名单） | `GET http://localhost:9000/actuator/health` | 200 `UP` |
+| 无令牌访问受保护接口 | `GET http://localhost:9000/api/app/v1/demo/items` | 401 `GW-401` |
+| 伪造/过期令牌 | 带非法 `Authorization: Bearer ...` | 401 `GW-402` |
+| 跨身份域访问 | ADMIN 令牌访问 `/api/app/v1/**` | 403 `GW-405` |
+| 内部接口外部访问 | `GET http://localhost:9000/internal/demo/items/1` | 403 `GW-406` |
+| 触发限流 | 高频请求带 `rate-limit-key` 的路由 | 429 `GW-429` |
+| 下游不可达 | 下游实例未注册/宕机 | 503 `GW-503` |
+| 正常透传 | 合法 APP 令牌访问 App 入口 | 转发至 demo，回包保持 `R` 结构 |
+
+鉴权通过后网关向下游透传身份头（下游用于资源权限复核）：
+`X-Identity-Domain`、`X-User-Id`、`X-Username`、`X-Token-Version`、`X-Request-Id`、`X-Client-Ip`。
+
+Redis Key 约定（与认证服务共同遵守）：
+
+| Key | 用途 |
+| --- | --- |
+| `session:{APP\|ADMIN\|DEALER}:{subjectId}` | 登录会话 JSON，认证服务写、网关只读 |
+| `auth:blacklist:{jti}` | 登出/吊销令牌黑名单 |
+| `security:nonce:{domain}:{nonce}` | 防重放随机数占位（TTL 与时间窗口对齐） |
+| `security:ip:blacklist` / `security:ip:whitelist` | 动态 IP 名单（Set，运维 SADD/SREM 热更新） |
+| `rate-limit:gateway:{route}:{维度}:{id}` | 令牌桶限流计数 |
+
+---
+
 ## 5. 新增一个业务服务怎么做（照抄清单）
 
 1. 复制 `demo-sample-service` 目录，改 artifactId / 端口 / `spring.application.name`，并登记到父 POM `<modules>`。
@@ -167,6 +214,12 @@ curl -X POST http://localhost:8081/api/app/v1/demo/items \
 
 ## 7. 现状与边界
 
-- 已交付：父 POM 版本基线、`qinuan-common`、Config Server、本地 Compose、配置仓库样例、demo 脚手架及其测试与 README。
-- **未包含**：Spring Cloud Gateway 网关与具体业务微服务（按要求本期不动，后续基于本模板开发）。
+- 已交付：父 POM 版本基线、`qinuan-common`、Config Server、本地 Compose、配置仓库样例、demo 脚手架及其测试与 README；
+  **`gateway-service` 统一接入网关**（四类入口路由、JWT+Redis 会话/黑名单、三身份域隔离、Redis 限流、
+  IP 黑白名单、时间戳防重放、CORS、响应式异常处理，共 35 个离线单元/切片测试）。
+- 网关不连 MySQL、不写业务逻辑；会话数据由认证服务写 Redis，网关只读。
 - demo 使用内存仓储，免数据库即可演示完整调用链；MyBatis/MySQL 依赖与配置已预置，落库路径见第 5 节。
+- 联调路由：网关 `app-demo-sample` 等四条路由已指向 `lb://demo-sample-service`，
+  完整环境启动后经 `http://localhost:9000/api/app/v1/demo/**` 即可打通网关到 demo 的调用链。
+- 纯本机离线调试：`java -jar gateway-service/target/gateway-service.jar --spring.profiles.active=local`，
+  关闭 Consul/Config/Redis 强依赖，仅做 JWT 本地校验。

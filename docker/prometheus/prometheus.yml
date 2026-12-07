@@ -19,6 +19,7 @@ scrape_configs:
     static_configs:
       - targets:
           - "qinuan-config-server:8888"
+          - "gateway-service:9000"
           - "demo-sample-service:8081"
         labels:
           env: dev

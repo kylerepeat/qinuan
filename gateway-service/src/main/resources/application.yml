@@ -1,0 +1,50 @@
+# =============================================================================
+# gateway-service 本地引导配置（仅保留启动所需最小信息，对齐 demo-sample-service 模式）
+# 路由与治理规则全部从 Config Server 拉取（config-repo/gateway-service*.yml），
+# 配置中心通过 Consul 服务名发现，不硬编码 IP/端口。
+# =============================================================================
+server:
+  port: 9000
+
+spring:
+  application:
+    name: gateway-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  config:
+    import:
+      # optional: 配置中心/Consul 不可用时不阻断本地启动（离线开发与测试）
+      - "optional:configserver:"
+  cloud:
+    config:
+      # 通过 Consul 服务发现定位配置中心（技术方案 6.4.3）
+      discovery:
+        enabled: true
+        service-id: qinuan-config-server
+      name: ${spring.application.name}
+      fail-fast: false
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        service-name: ${spring.application.name}
+        prefer-ip-address: true
+        health-check-path: ${management.endpoints.web.base-path:/actuator}/health
+        health-check-interval: 10s
+        instance-id: ${spring.application.name}:${random.value}
+
+# Actuator：健康检查（Consul + 容器编排）、Prometheus 指标、refresh 配置热刷新
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info,prometheus,refresh
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

@@ -20,6 +20,9 @@ Spring Cloud Config 的后端配置样例，落实技术方案 6.4.2 / 13.4.2 �
 
 - `demo-sample-service.yml`：示例服务业务参数 `qinuan.demo.*`。
 - `demo-sample-service-dev.yml`：dev 下覆盖欢迎语与数据源库名，演示 profile 隔离与覆盖优先级。
+- `gateway-service.yml`：网关四类入口路由（app/admin/dealer/open）与 JWT、白名单、限流、IP 风控参数。
+- `gateway-service-dev.yml`：dev 环境 fail-open、放宽限流阈值；
+- `gateway-service-prod.yml`：生产样例，RS256、fail-closed、全量防重放，敏感值全部环境变量占位。
 
 ## 密钥红线（技术方案 13.4.3）
 
