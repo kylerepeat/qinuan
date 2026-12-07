@@ -1,0 +1,23 @@
+# =============================================================================
+# demo-sample-service 在 dev 环境的私有配置。
+# 演示“服务私有配置 + 环境差异”的组织方式（技术方案 6.4.2 / 13.4.2）。
+# 连接公共基础设施的地址来自 application-dev.yml，这里只放本服务专属内容。
+# =============================================================================
+
+spring:
+  datasource:
+    # 覆盖公共连接串中的库名：一服务一库，示例服务使用 qinuan_demo 逻辑库（7.3.2）
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/qinuan_demo?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+
+# MyBatis 基线（技术方案 4.3.4 选用 MyBatis）
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 开发环境打印 SQL 便于联调，生产由 profile 关闭
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  mapper-locations: classpath*:mapper/**/*.xml
+
+qinuan:
+  demo:
+    # dev 环境覆盖欢迎语，验证配置中心按 profile 隔离与覆盖优先级
+    welcome-message: 七暖脚手架示例服务（dev 环境，配置来自 Config Server）

@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        七暖后端工程父 POM
+        职责：统一锁定全部技术栈版本，子模块只声明 groupId/artifactId，不允许写版本号。
+        基线来源：《七暖 APP 技术方案文档》4.3.1 / 4.8
+          Java 17 + Spring Boot 3.2.x + Spring Cloud 2023.0.x，不引入 Spring Cloud Alibaba。
+    -->
+
+    <groupId>com.qinuan</groupId>
+    <artifactId>qinuan-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>qinuan-parent</name>
+    <description>七暖 APP 后端工程父 POM，统一依赖与插件版本基线</description>
+
+    <modules>
+        <module>qinuan-common</module>
+        <module>qinuan-config-server</module>
+        <module>demo-sample-service</module>
+    </modules>
+
+    <properties>
+        <!-- ========== 平台版本基线（技术方案 4.2 / 4.3 锁定） ========== -->
+        <java.version>17</java.version>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <spring-boot.version>3.2.12</spring-boot.version>
+        <spring-cloud.version>2023.0.5</spring-cloud.version>
+
+        <!-- ========== 基础设施与持久化组件版本 ========== -->
+        <mybatis-spring-boot.version>3.0.4</mybatis-spring-boot.version>
+        <mysql-connector.version>8.4.0</mysql-connector.version>
+
+        <!-- ========== 工具库版本 ========== -->
+        <lombok.version>1.18.34</lombok.version>
+
+        <!-- ========== 构建插件版本 ========== -->
+        <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
+        <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
+        <maven-source-plugin.version>3.3.1</maven-source-plugin.version>
+    </properties>
+
+    <!-- Spring Boot 父 POM：提供 Spring 生态与第三方库的默认版本管理。
+         注意：parent.version 在属性插值之前解析，这里必须写字面量，不能用 ${spring-boot.version}。 -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.12</version>
+        <relativePath/>
+    </parent>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Cloud BOM：内部已锁定 Consul 4.1.x / Config 4.1.x 等治理组件版本 -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- 平台内部公共包 -->
+            <dependency>
+                <groupId>com.qinuan</groupId>
+                <artifactId>qinuan-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- 持久化：MyBatis（技术方案 4.3.4 明确选用 MyBatis，不引入 JPA/MyBatis-Plus） -->
+            <dependency>
+                <groupId>org.mybatis.spring.boot</groupId>
+                <artifactId>mybatis-spring-boot-starter</artifactId>
+                <version>${mybatis-spring-boot.version}</version>
+            </dependency>
+
+            <!-- MySQL 8.0+ 驱动 -->
+            <dependency>
+                <groupId>com.mysql</groupId>
+                <artifactId>mysql-connector-j</artifactId>
+                <version>${mysql-connector.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!--
+        所有子模块默认继承的依赖：
+        Lombok 与测试基线全平台一致；业务模块再按需引入 web / consul 等 starter。
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${maven-compiler-plugin.version}</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${maven-surefire-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${maven-jar-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>${maven-source-plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+</project>

@@ -1,0 +1,24 @@
+# =============================================================================
+# Prometheus 采集配置（技术方案 13.5.2）
+# 通过 Consul 服务发现自动抓取各微服务的 /actuator/prometheus 指标，
+# 本地脚手架阶段先用静态目标，接入真实 Consul 后可改为 consul_sd_configs。
+# =============================================================================
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Prometheus 自身指标
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # 七暖微服务指标（本地静态目标，服务名与容器名一致）
+  - job_name: qinuan-services
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - "qinuan-config-server:8888"
+          - "demo-sample-service:8081"
+        labels:
+          env: dev

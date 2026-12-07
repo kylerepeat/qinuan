@@ -1,0 +1,12 @@
+# Docker 构建上下文忽略项：避免把本地产物与无关文件打进镜像层
+**/target/
+**/.idea/
+**/*.iml
+**/.vscode/
+**/build.log
+**/*.log
+.git/
+.gitignore
+docker/
+docs/
+*.md

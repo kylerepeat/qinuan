@@ -1,0 +1,31 @@
+# ---- Maven ----
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+
+# ---- 构建/日志临时文件 ----
+build.log
+*.log
+logs/
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
+
+# ---- 本地环境变量与密钥（严禁提交，技术方案 13.4.3） ----
+.env
+*.local
+docker/**/data/

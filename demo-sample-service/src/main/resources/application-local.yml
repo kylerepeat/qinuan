@@ -1,0 +1,30 @@
+# =============================================================================
+# 本地离线 profile：在没有 Docker/Consul/Config Server 的机器上直接启动联调。
+#
+# 启用方式（二选一）：
+#   java -jar demo-sample-service.jar --spring.profiles.active=local
+#   SPRING_PROFILES_ACTIVE=local java -jar demo-sample-service.jar
+#
+# 说明：
+# - dev profile 面向 docker-compose 完整环境（Consul + Config Server + MySQL + Redis）；
+# - local profile 仅用于纯本机调试，关闭服务发现与配置中心，配置回落到 classpath 默认值；
+# - 生产/测试环境禁止使用本 profile（技术方案 6.4.3：各环境注册与配置模型必须一致）。
+# =============================================================================
+spring:
+  cloud:
+    consul:
+      enabled: false
+      discovery:
+        enabled: false
+        register: false
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+
+# 离线模式下的本地业务配置（等价于 Config Server 下发的 qinuan.demo.*）
+qinuan:
+  demo:
+    feature-enabled: true
+    max-page-size: 100
+    welcome-message: 七暖脚手架示例服务（local 离线模式）

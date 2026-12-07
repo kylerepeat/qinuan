@@ -1,0 +1,60 @@
+# =============================================================================
+# demo-sample-service 本地引导配置（仅保留启动所需最小信息）
+# 业务参数全部从 Config Server 拉取，配置中心通过 Consul 服务名发现，不硬编码 IP/端口。
+# =============================================================================
+server:
+  port: 8081
+
+spring:
+  application:
+    name: demo-sample-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  autoconfigure:
+    # 脚手架使用内存仓储（InMemoryDemoItemRepository），本机不连数据库即可启动。
+    # 真实业务服务落库时：删除下面两个排除项，数据源与 MyBatis 配置由 Config Server
+    # 下发（参考 config-repo/demo-sample-service-dev.yml），并改用 Mapper 实现仓储接口。
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration
+  config:
+    import:
+      # optional: 配置中心/Consul 不可用时不阻断本地启动，便于离线开发与单元测试。
+      # 注意：值必须加引号，否则末尾冒号会被 YAML 解析成嵌套 map 而非字符串。
+      - "optional:configserver:"
+  cloud:
+    config:
+      # 通过 Consul 服务发现定位配置中心（技术方案 6.4.3：服务地址全部按服务名解析）
+      discovery:
+        enabled: true
+        service-id: qinuan-config-server
+      # 拉取 <服务名>.yml 与 <服务名>-<profile>.yml
+      name: ${spring.application.name}
+      fail-fast: false
+    consul:
+      # 本地直连 compose 暴露的 Consul；容器内通过 CONSUL_HOST=consul 覆盖
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        service-name: ${spring.application.name}
+        prefer-ip-address: true
+        health-check-path: ${management.endpoints.web.base-path:/actuator}/health
+        health-check-interval: 10s
+        # 健康检查失败后自动注销，保证注册列表干净
+        instance-id: ${spring.application.name}:${random.value}
+
+# Actuator：健康检查（Consul + 容器编排复用）与 Prometheus 指标
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

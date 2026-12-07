@@ -1,0 +1,84 @@
+# =============================================================================
+# 七暖本地基础设施 Compose（base 层，技术方案 13.1.4）
+# 只包含与业务无关的基础组件：Consul / MySQL / Redis
+# 应用服务（config-server / demo-service）的容器编排见 docker-compose.dev.yml
+#
+# 启动：docker compose -f docker/docker-compose.base.yml up -d
+# =============================================================================
+
+name: qinuan-infra
+
+services:
+  # 服务注册与发现中心 + 健康检查（技术方案 4.4.1，唯一注册中心，不使用 Nacos/Eureka）
+  consul:
+    image: hashicorp/consul:1.20
+    container_name: qinuan-consul
+    command: agent -dev -client=0.0.0.0
+    ports:
+      - "8500:8500"   # HTTP API / UI
+      - "8600:8600/udp" # DNS
+    volumes:
+      - consul-data:/consul/data
+    networks:
+      - qinuan-net
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # 核心交易数据库 MySQL 8.0+（技术方案 4.5.1）
+  mysql:
+    image: mysql:8.0
+    container_name: qinuan-mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-qinuan_root_pwd}
+      MYSQL_DATABASE: qinuan_demo            # 与 demo 服务逻辑库对应（7.3.2 一服务一库）
+      MYSQL_USER: ${MYSQL_USERNAME:-qinuan}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-qinuan_dev_pwd}
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - qinuan-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-qinuan_root_pwd}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # 缓存 Redis 7.x（技术方案 4.5.2：登录态/热点缓存/分布式锁/幂等）
+  redis:
+    image: redis:7.4-alpine
+    container_name: qinuan-redis
+    # 本地开发启用带密码的最简持久化；生产密码通过环境注入，不写死
+    command: redis-server --requirepass ${REDIS_PASSWORD:-qinuan_redis_dev} --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - qinuan-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-qinuan_redis_dev}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  consul-data:
+  mysql-data:
+  redis-data:
+
+networks:
+  qinuan-net:
+    driver: bridge
+    # 显式固定网络名，dev/test 等其它 compose 文件以 external 方式引用，避免项目名前缀差异
+    name: qinuan-net

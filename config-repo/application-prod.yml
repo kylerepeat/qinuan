@@ -1,0 +1,43 @@
+# =============================================================================
+# 生产环境（prod）公共配置样例。
+# 所有取值只保留环境变量占位，真实密钥通过部署环境/挂载文件注入，禁止入库（13.4.3）。
+# 本地开发不要激活本 profile。
+# =============================================================================
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT}/qinuan_demo?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=true&verifyServerCertificate=true
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_PASSWORD}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+      timeout: 3000ms
+      database: 0
+
+  cloud:
+    consul:
+      host: ${CONSUL_HOST}
+      port: ${CONSUL_PORT}
+      discovery:
+        prefer-ip-address: true
+        health-check-interval: 10s
+        register: true
+
+logging:
+  level:
+    root: INFO
+    com.qinuan: ${QINUAN_LOG_LEVEL:INFO}
+
+management:
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:0.1}

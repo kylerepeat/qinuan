@@ -1,0 +1,40 @@
+# =============================================================================
+# 全局公共配置（application 级别）
+# 所有微服务都会加载本文件，用于沉淀与具体业务无关的平台级基线。
+# 服务私有配置放在 <服务名>-<profile>.yml，公共配置与私有配置冲突时私有优先。
+# =============================================================================
+
+spring:
+  jack:
+    # 时间统一 ISO 8601（与 qinuan-common 的 JacksonConfig 保持一致）
+    time-zone: Asia/Shanghai
+
+# 统一日志：结构化输出到标准输出（Docker 采集），日志中带 requestId 贯穿链路
+# 对应技术方案 12.5.2 / 13.5.1
+logging:
+  pattern:
+    level: '%5p [${spring.application.name:-},%X{requestId:-}]'
+  level:
+    root: INFO
+    com.qinuan: ${QINUAN_LOG_LEVEL:INFO}
+    org.springframework.cloud: INFO
+
+# Actuator 公共基线：健康检查 + Prometheus 指标（技术方案 13.5.2）
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    # 采样率本地/测试取 1.0，生产通过环境变量调低
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:1.0}

@@ -1,0 +1,13 @@
+# =============================================================================
+# demo-sample-service 服务级默认配置（所有环境共享的服务自身参数）
+# 文件名规则：<spring.application.name>.yml 与 <name>-<profile>.yml
+# =============================================================================
+
+# 服务自定义业务参数示例，后续业务服务照此把可配置规则放到配置中心而非写死
+qinuan:
+  demo:
+    # 示例开关：演示配置中心下发能力，访问 /api/app/v1/demo/config 可读取
+    feature-enabled: true
+    # 示例分页上限（与 qinuan-common PageRequest 的硬上限相互印证）
+    max-page-size: 100
+    welcome-message: 欢迎使用七暖脚手架示例服务

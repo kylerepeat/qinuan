@@ -1,0 +1,37 @@
+# =============================================================================
+# 开发环境（dev）公共配置：本地基础设施连接信息。
+# 所有服务在 dev profile 下共享本文件中的 MySQL/Redis/Consul 地址。
+# 敏感项通过环境变量注入，此处只给本地默认值；生产密钥严禁写进仓库（13.4.3）。
+# =============================================================================
+
+spring:
+  # MySQL 8.0+：本地默认连 docker-compose 拉起的 mysql 容器
+  # 服务独立库，连接串中的库名由各服务私有配置覆盖（技术方案 7.3.2 一服务一库）
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/qinuan_demo?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:qinuan}
+    password: ${MYSQL_PASSWORD:qinuan_dev_pwd}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+
+  # Redis 7.x：登录态/缓存/分布式锁/幂等（技术方案 4.5.2）
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:qinuan_redis_dev}
+      timeout: 3000ms
+      database: 0
+
+  # 服务发现公共配置：Consul 仅负责注册发现与健康检查（4.4.1），不做配置中心
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        prefer-ip-address: true
+        health-check-interval: 10s
+        register: true

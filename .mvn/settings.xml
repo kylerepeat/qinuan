@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    七暖项目级 Maven 配置（仅作用于当前工程，不修改用户全局 ~/.m2/settings.xml）。
+
+    背景：部分办公/国内网络无法直连 repo1.maven.org（返回 404/超时），
+    因此通过本文件把中央仓库及 Spring 仓库统一镜像到阿里云公共仓库。
+    如果你的网络可以直连 Maven Central，可不用 -s 参数，直接执行 mvn 即可。
+
+    用法：
+      mvn -s .mvn/settings.xml clean verify
+    （IDE 中可在 Maven 设置里把 User Settings 指向本文件）
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
+
+    <mirrors>
+        <mirror>
+            <id>aliyun-public</id>
+            <name>Aliyun Public Mirror (central + spring)</name>
+            <!-- 同时代理中央仓库与 Spring 官方仓库，覆盖本工程全部依赖 -->
+            <url>https://maven.aliyun.com/repository/public</url>
+            <mirrorOf>central,spring-milestones,spring-snapshots</mirrorOf>
+        </mirror>
+    </mirrors>
+
+    <profiles>
+        <profile>
+            <id>qinuan-default</id>
+            <repositories>
+                <repository>
+                    <id>central</id>
+                    <name>Maven Central via mirror</name>
+                    <url>https://repo1.maven.org/maven2</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>false</enabled></snapshots>
+                </repository>
+            </repositories>
+            <pluginRepositories>
+                <pluginRepository>
+                    <id>central</id>
+                    <name>Maven Central via mirror</name>
+                    <url>https://repo1.maven.org/maven2</url>
+                    <releases><enabled>true</enabled></releases>
+                    <snapshots><enabled>false</enabled></snapshots>
+                </pluginRepository>
+            </pluginRepositories>
+        </profile>
+    </profiles>
+
+    <activeProfiles>
+        <activeProfile>qinuan-default</activeProfile>
+    </activeProfiles>
+
+</settings>

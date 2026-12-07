@@ -1,0 +1,111 @@
+# =============================================================================
+# 七暖本地开发应用编排（dev 层，技术方案 13.1.4）
+# 依赖 docker-compose.base.yml 中的 consul/mysql/redis 网络与组件。
+#
+# 一键启动（在 docker 目录下）：
+#   docker compose -f docker-compose.base.yml -f docker-compose.dev.yml up -d
+#
+# 可选附带监控（Prometheus + Grafana）：
+#   docker compose -f docker-compose.base.yml -f docker-compose.dev.yml --profile monitoring up -d
+# =============================================================================
+
+name: qinuan-dev
+
+services:
+  # 统一配置中心（技术方案 4.4.2），native 后端读取挂载进来的 config-repo
+  qinuan-config-server:
+    build:
+      context: ..
+      dockerfile: qinuan-config-server/Dockerfile
+    image: qinuan/qinuan-config-server:dev
+    container_name: qinuan-config-server
+    environment:
+      SPRING_PROFILES_ACTIVE: native
+      QINUAN_CONFIG_REPO: /qinuan/config-repo
+      CONSUL_HOST: consul
+      CONSUL_PORT: "8500"
+      TZ: Asia/Shanghai
+    volumes:
+      - ../config-repo:/qinuan/config-repo:ro
+    ports:
+      - "8888:8888"
+    depends_on:
+      consul:
+        condition: service_healthy
+    networks:
+      - qinuan-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8888/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # 脚手架示例服务（后续业务服务照此增加一个 service 即可）
+  demo-sample-service:
+    build:
+      context: ..
+      dockerfile: demo-sample-service/Dockerfile
+    image: qinuan/demo-sample-service:dev
+    container_name: qinuan-demo-sample-service
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      CONSUL_HOST: consul
+      CONSUL_PORT: "8500"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USERNAME: ${MYSQL_USERNAME:-qinuan}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-qinuan_dev_pwd}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-qinuan_redis_dev}
+      TZ: Asia/Shanghai
+    ports:
+      - "8081:8081"
+    depends_on:
+      consul:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qinuan-config-server:
+        condition: service_healthy
+    networks:
+      - qinuan-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # ---- 可选监控栈（技术方案 13.5.2：Micrometer + Prometheus + Grafana） ----
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: qinuan-prometheus
+    profiles: ["monitoring"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    networks:
+      - qinuan-net
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: qinuan-grafana
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-qinuan_grafana}
+      TZ: Asia/Shanghai
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - qinuan-net
+
+networks:
+  # 复用 base 编排创建的固定命名网络，保证应用与基础设施互通（需先启动 base）
+  qinuan-net:
+    name: qinuan-net
+    external: true

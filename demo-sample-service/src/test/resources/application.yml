@@ -1,0 +1,20 @@
+# =============================================================================
+# 测试环境配置：禁用服务发现与配置中心，保证单元/切片测试离线、无外部依赖即可运行。
+# =============================================================================
+spring:
+  cloud:
+    consul:
+      enabled: false
+      discovery:
+        enabled: false
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+
+# 测试用固定业务配置，避免 DemoProperties 校验失败
+qinuan:
+  demo:
+    feature-enabled: true
+    max-page-size: 100
+    welcome-message: test-welcome

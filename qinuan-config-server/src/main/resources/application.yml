@@ -1,0 +1,50 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: qinuan-config-server
+  profiles:
+    # 默认 native：本地直接读取 config-repo，无需 Git 服务即可联调
+    # 测试/生产用 git profile，通过 CONFIG_GIT_URI 等环境变量注入仓库地址
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # 本地配置仓库位置；容器内通过环境变量 QINUAN_CONFIG_REPO 覆盖为挂载路径
+          search-locations: ${QINUAN_CONFIG_REPO:${user.dir}/config-repo}
+        git:
+          # 仅在 git profile 下生效；URI/账号/分支全部环境注入，不落明文密钥
+          uri: ${CONFIG_GIT_URI:https://github.com/kylerepeat/qinuan-config.git}
+          search-paths: ${CONFIG_GIT_SEARCH_PATHS:}
+          default-label: ${CONFIG_GIT_LABEL:main}
+          username: ${CONFIG_GIT_USERNAME:}
+          password: ${CONFIG_GIT_PASSWORD:}
+          clone-on-start: ${CONFIG_GIT_CLONE_ON_START:false}
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        service-name: ${spring.application.name}
+        # 健康检查走 actuator，由 Consul 主动探测
+        health-check-path: ${management.endpoints.web.base-path:/actuator}/health
+        health-check-interval: 10s
+        # 本地开发偏好本机 IP，避免拿到容器/虚拟网卡地址
+        prefer-ip-address: true
+
+# Actuator：暴露健康检查与指标，健康分组纳入 Consul 与容器编排
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

@@ -1,0 +1,3 @@
+# Spring Boot 3 自动装配注册文件
+# 业务服务引入 qinuan-common 后由 Spring Boot 自动加载 QinuanWebAutoConfiguration
+com.qinuan.common.config.QinuanWebAutoConfiguration
